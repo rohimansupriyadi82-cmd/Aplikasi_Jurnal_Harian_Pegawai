@@ -314,7 +314,7 @@ input[type=file]::file-selector-button{border:0;border-radius:9px;padding:7px 12
 .rs-lock{margin-top:18px;padding:9px 22px;border-radius:30px;border:1.5px solid rgba(255,200,61,.75);background:rgba(255,255,255,.08);font-weight:800;font-size:.9rem}
 
 /* Kredit di bagian bawah */
-.rs-foot{align-self:center;display:flex;align-items:center;gap:14px;margin:6px 16px 92px;padding:12px 28px 12px 12px;border-radius:50px;background:linear-gradient(115deg,#071746,#0d3a9a 60%,#4c2fc4);color:#fff;border:2px solid #fff;box-shadow:0 0 0 2px rgba(255,200,61,.85),var(--rs-shadow)}
+.rs-foot{align-self:center;display:flex;align-items:center;gap:14px;margin:6px 16px 24px;padding:12px 28px 12px 12px;border-radius:50px;background:linear-gradient(115deg,#071746,#0d3a9a 60%,#4c2fc4);color:#fff;border:2px solid #fff;box-shadow:0 0 0 2px rgba(255,200,61,.85),var(--rs-shadow)}
 .rs-mark{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;background:linear-gradient(145deg,#ffe58a,#ffab00);color:#0a2a6b;font-weight:800;font-size:1.05rem;box-shadow:0 0 0 3px rgba(255,255,255,.35)}
 .rs-foot small{display:block;font-size:.7rem;font-weight:600;color:#bcd6ff;letter-spacing:.04em}
 .rs-foot b{display:block;font-size:1.05rem;font-weight:800}
@@ -337,7 +337,6 @@ aside{box-shadow:none}aside.on{box-shadow:10px 0 40px rgba(0,0,0,.45)}
 <body>
 <aside id="side"></aside>
 <div id="wrap"><div class="topbar" id="top"></div><main id="view"></main><footer class="rs-foot"><span class="rs-mark">RS</span><div><small>Jurnal Harian Kinerja</small><b>Created Rohiman Supriyadi</b></div></footer></div>
-<button class="fabx" onclick="pdfDaily(TD())">Export PDF A4 <span>➜</span></button>
 <div class="lock" id="lock"><img id="lkimg" src="https://iili.io/oBFA4Lv.jpg" alt="" onerror="this.onerror=null;this.src=LOGO_SVG"><h1>Jurnal Harian <b>Kinerja</b></h1><p>Anda telah keluar. Seluruh data tetap tersimpan aman.</p><button class="btn gold" onclick="$('#lock').classList.remove('on')">Masuk Kembali</button><div class="rs-lock">Created Rohiman Supriyadi</div></div>
 <div class="modal" id="mod"><div class="sheet" id="sh"></div></div>
 <div class="toast" id="toast"></div>
@@ -591,7 +590,7 @@ d.save(o.fn.replace('{N}',(e.nama||'Pegawai').replace(/[^\w]+/g,'_'))+'.pdf');to
 
 document.addEventListener('click',e=>{const sd=$('#side');if(innerWidth<=860&&sd.classList.contains('on')&&!e.target.closest('aside')&&!e.target.closest('#burg'))sd.classList.remove('on')});
 document.documentElement.style.setProperty('--banner','url('+IMG_BANNER+')');
-(async()=>{await dbo();await load();if(navigator.storage?.persist)navigator.storage.persist();$('.fabx').innerHTML=I('w-doc')+'Export PDF A4 <span>➜</span>';render()})();
+(async()=>{await dbo();await load();if(navigator.storage?.persist)navigator.storage.persist();render()})();
 </script>
 </body>
 </html>
