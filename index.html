@@ -438,7 +438,8 @@ async function idFotoHapus(){await idIn('foto','');render()}
 
 /* Identitas pada lembar cetak */
 const hariTgl=(k,list,dt,per)=>{if(k=='d')return fd(dt||list[0]?.date||TD());const a=[...new Set(list.map(r=>r.date))].sort();return a.length?(a.length>1?fd(a[0])+' s.d. '+fd(a[a.length-1]):fd(a[0])):(per||'-')};
-const idRows=(e,sc,hari)=>[['NAMA PEGAWAI',e.nama||'-'],['NIP',e.nip||'-'],['JABATAN',e.jab||'-'],['UNIT KERJA',e.unit||sc.nama||'-'],['HARI/TANGGAL',hari]];
+const nipFmt=v=>String(v==null?'':v).replace(/[.\s]/g,'')||'-';
+const idRows=(e,sc,hari)=>[['NAMA PEGAWAI',e.nama||'-'],['NIP',nipFmt(e.nip)],['JABATAN',e.jab||'-'],['UNIT KERJA',e.unit||sc.nama||'-'],['HARI/TANGGAL',hari]];
 
 /* ===== Master data ===== */
 const LOGO_SVG="data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%20200%20200%22%20width%3D%22200%22%20height%3D%22200%22%3E%0A%3Cdefs%3E%3CradialGradient%20id%3D%22g%22%20cx%3D%2250%25%22%20cy%3D%2240%25%22%20r%3D%2270%25%22%3E%3Cstop%20offset%3D%220%22%20stop-color%3D%22%237cc8ff%22/%3E%3Cstop%20offset%3D%221%22%20stop-color%3D%22%231558d6%22/%3E%3C/radialGradient%3E%3C/defs%3E%0A%3Ccircle%20cx%3D%22100%22%20cy%3D%22100%22%20r%3D%2296%22%20fill%3D%22%230b3fc4%22/%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%22100%22%20r%3D%2288%22%20fill%3D%22%23fff%22/%3E%3Ccircle%20cx%3D%22100%22%20cy%3D%22100%22%20r%3D%2280%22%20fill%3D%22url%28%23g%29%22/%3E%0A%3Cpath%20d%3D%22M100%2038%20150%2056v42q0%2038-50%2062-50-24-50-62V56z%22%20fill%3D%22%23ffc83d%22%20stroke%3D%22%23fff%22%20stroke-width%3D%224%22/%3E%0A%3Cpath%20d%3D%22M100%2054l-6%2020-20-8%2010%2018-26-2%2028%2014h28l28-14-26%202%2010-18-20%208z%22%20fill%3D%22%23fff%22/%3E%0A%3Ccircle%20cx%3D%22100%22%20cy%3D%2292%22%20r%3D%229%22%20fill%3D%22%230b3fc4%22/%3E%3Cpath%20d%3D%22M82%20116q18-10%2036%200v14q-18-10-36%200z%22%20fill%3D%22%23fff%22/%3E%3Cpath%20d%3D%22M100%20110v26%22%20stroke%3D%22%230b3fc4%22%20stroke-width%3D%222%22/%3E%0A%3Cpath%20d%3D%22M40%20150q60%2034%20120%200%22%20fill%3D%22none%22%20stroke%3D%22%23ffc83d%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22/%3E%0A%3C/svg%3E";let LOGO=null;(()=>{const i=new Image();i.onload=()=>{const c=document.createElement('canvas');c.width=c.height=300;c.getContext('2d').drawImage(i,0,0,300,300);try{LOGO=c.toDataURL('image/png')}catch(e){}};i.src=LOGO_SVG})();
@@ -482,7 +483,7 @@ ${k=='m'?`<div><label>Kategori (opsional)</label><input id="f_kat" list="kl" val
 <div class="full"><label>Foto dokumentasi ${k=='d'?'harian':'bulanan'}</label><div class="row"><input type="file" id="f_pho" accept="image/*" multiple onchange="addPh(this)" style="flex:1"><button class="btn alt sm" onclick="$('#f_cam').click()">📷 Kamera</button><input type="file" id="f_cam" accept="image/*" capture="environment" hidden onchange="addPh(this)"></div><div class="pg" id="pg"></div></div>
 <div class="full row"><button class="btn alt sm" onclick="gps()">📍 Ambil GPS</button><small id="gpt">${r.lat!=null?r.lat.toFixed?.(5)+', '+r.lng.toFixed?.(5):'GPS belum diambil (opsional)'}</small></div></div>
 <div class="row"><button class="btn" onclick="saveAct()">Simpan</button><button class="btn alt" onclick="closeM()">Batal</button></div>`);fillEmp();pgr();if(!id&&T.lat==null)gps()}
-function fillEmp(){const e=D.emp.find(x=>x.id==$('#f_emp').value)||{};$('#eid').textContent=e.nip?`NIP ${e.nip} · ${e.jab||''} · ${e.unit||''}`:''}
+function fillEmp(){const e=D.emp.find(x=>x.id==$('#f_emp').value)||{};$('#eid').textContent=e.nip?`NIP ${nipFmt(e.nip)} · ${e.jab||''} · ${e.unit||''}`:''}
 const pgr=()=>$('#pg').innerHTML=T.ph.map((p,i)=>`<div><img src="${p.data}"><button onclick="T.ph.splice(${i},1);pgr()">×</button></div>`).join('');
 function addPh(el){const files=[...el.files],t=T;el.value='';if(!files.length)return;toast('Memproses foto...');
 return t.job=(t.job||Promise.resolve()).then(async()=>{for(const f of files){if(f.size>25e6){toast('Foto terlalu besar (maks 25MB)');continue}const img=await comp(f,1200,false);if(!img){toast('Foto tidak dapat dibaca, gunakan JPG/PNG');continue}const n=new Date(),stamped=await stampImg(img,{d:iso(n),j:hm(),lat:t.lat,lng:t.lng});t.ph.push(useStm({raw:img,stamped}));if(T===t)pgr()}}).catch(()=>toast('Foto gagal diproses, coba lagi'))}
@@ -507,8 +508,8 @@ return `<div class="f4w"><div class="f4"><img class="kopimg" src="${kopImg(sc)}"
 <h3>${title}</h3>${sub?`<div class="sub">${sub}</div>`:''}
 <div class="idbox"><table class="idt">${idRows(e,sc,hariTgl(k,list,dt,sub.replace(/^Bulan /,''))).map(([l,v],i)=>`<tr><td>${l}</td><td>:</td><td>${i?esc(v):'<strong>'+esc(v)+'</strong>'}</td></tr>`).join('')}</table><div class="idfoto">${e.foto?`<img src="${e.foto}" alt="Foto pegawai">`:'<span>FOTO<br>3 × 4</span>'}</div></div>
 <table class="tb2" style="--ph:${phH}mm"><colgroup>${cg}</colgroup><tr><th>No</th><th>Waktu</th><th>Uraian Kegiatan</th>${ph?'<th>Bukti Dukung</th>':''}<th>Keterangan</th></tr>${rows}</table>
-<div class="ttd"><div><div>Mengetahui,<br>${esc(ld.jab||'Kepala Sekolah')}</div><div class="sg">${ld.stp?`<img class="s" src="${ld.stp}" style="width:${sz}mm;left:1mm">`:''}${ld.ttd?`<img class="t" src="${ld.ttd}" style="left:12mm">`:''}</div><b>${esc(ld.nama||'..............................')}</b>NIP. ${esc(ld.nip||'-')}</div>
-<div><div>${esc(tgl)}<br>Pegawai yang bersangkutan,</div><div class="sg">${e.ttd?`<img class="t" src="${e.ttd}" style="left:2mm">`:''}</div><b>${esc(e.nama||'..............................')}</b>NIP. ${esc(e.nip||'-')}</div></div></div></div>`}
+<div class="ttd"><div><div>Mengetahui,<br>${esc(ld.jab||'Kepala Sekolah')}</div><div class="sg">${ld.stp?`<img class="s" src="${ld.stp}" style="width:${sz}mm;left:1mm">`:''}${ld.ttd?`<img class="t" src="${ld.ttd}" style="left:12mm">`:''}</div><b>${esc(ld.nama||'..............................')}</b>NIP ${esc(nipFmt(ld.nip))}</div>
+<div><div>${esc(tgl)}<br>Pegawai yang bersangkutan,</div><div class="sg">${e.ttd?`<img class="t" src="${e.ttd}" style="left:2mm">`:''}</div><b>${esc(e.nama||'..............................')}</b>NIP ${esc(nipFmt(e.nip))}</div></div></div></div>`}
 const curEmp0=()=>act('emp');
 const curEmp=()=>D.emp.find(x=>x.id==(S.ce??A('emp')))||act('emp');
 function fitF4(){document.querySelectorAll('.f4w').forEach(w=>{const p=w.parentElement,c=getComputedStyle(p),a=p.clientWidth-parseFloat(c.paddingLeft)-parseFloat(c.paddingRight)-2;w.style.zoom=Math.min(1,a/813)})}
@@ -551,7 +552,7 @@ return `<div class="dg"><div>
 <section class="pc"><div class="tb">${I('w-user')}Identitas Pegawai</div><span class="badge sv" id="saved" style="display:none">✔ Tersimpan otomatis</span>
 <div class="g2"><div><label>${I('b-user')}Nama Lengkap &amp; Gelar</label><input ${ro} value="${esc(e.nama)}" placeholder="Contoh: Budi Santoso, S.Pd., M.Pd." oninput="idIn('nama',this.value)"></div>
 <div><label>${I('b-kalender')}Hari / Tanggal</label><input readonly value="${fd(t)}"></div>
-<div><label>${I('b-idcard')}NIP (tanpa spasi)</label><input ${ro} inputmode="numeric" value="${esc(e.nip)}" placeholder="198001012005011001" oninput="idIn('nip',this.value.replace(/\s/g,''))"></div>
+<div><label>${I('b-idcard')}NIP (tanpa spasi)</label><input ${ro} inputmode="numeric" value="${esc(e.nip)}" placeholder="198001012005011001" oninput="idIn('nip',this.value.replace(/[\s.]/g,''))"></div>
 <div><label>${I('b-bank')}Unit Kerja / Instansi</label><input ${ro} value="${esc(e.unit)}" placeholder="Contoh: SDN Babelan 01" oninput="idIn('unit',this.value)"></div>
 <div class="full"><label>${I('b-tas')}Jabatan</label><input ${ro} value="${esc(e.jab)}" placeholder="Contoh: Guru Kelas / Kepala Sekolah" oninput="idIn('jab',this.value)"></div>
 <div class="full"><label>${I('b-user')}Foto Pegawai (tampil di lembar cetak)</label><div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap">${e.foto?`<img src="${e.foto}" alt="Foto pegawai" style="width:54px;height:72px;object-fit:cover;border-radius:8px">`:''}<input type="file" accept="image/*" style="flex:1;min-width:180px" ${lk?'disabled':''} onchange="idFoto(this)">${e.foto&&!lk?'<button class="btn sm red" onclick="idFotoHapus()">Hapus foto</button>':''}</div></div></div>
@@ -684,8 +685,8 @@ tx('Mengetahui,',lx,y,0,10);tx(ld.jab||'Kepala Sekolah',lx,y+5,0,10);
 if(ld.stp){const[w,h]=fitI(ld.stp,sz,sz);im(ld.stp,lx+1,y+6,w,h)}
 if(ld.ttd){const[w,h]=fitI(ld.ttd,tz,24);im(ld.ttd,lx+12,y+8,w,h)}
 if(e.ttd){const[w,h]=fitI(e.ttd,tz,24);im(e.ttd,rx+2,y+8,w,h)}
-tx(ld.nama||'..............................',lx,y+37,1,10);tx('NIP. '+(ld.nip||'-'),lx,y+42,0,10);
-tx(e.nama||'..............................',rx,y+37,1,10);tx('NIP. '+(e.nip||'-'),rx,y+42,0,10);y+=45;
+tx(ld.nama||'..............................',lx,y+37,1,10);tx('NIP '+nipFmt(ld.nip),lx,y+42,0,10);
+tx(e.nama||'..............................',rx,y+37,1,10);tx('NIP '+nipFmt(e.nip),rx,y+42,0,10);y+=45;
 const n=d.getNumberOfPages();for(let i=1;i<=n;i++){d.setPage(i);d.setFontSize(8);d.setTextColor(110);d.setDrawColor(200);d.line(M,H-M+1,W-M,H-M+1);d.text(o.title,M,H-M+5);d.text(`Halaman ${i} dari ${n}`,W-M,H-M+5,{align:'right'})}
 const blob=await d.output('blob');showPdf(blob,o.fn.replace('{N}',(e.nama||'Pegawai').replace(/[^\w]+/g,'_'))+'.pdf');if(bad)toast(bad+' gambar gagal dimuat')}
 
