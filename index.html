@@ -498,7 +498,10 @@ ${k=='m'?`<div><label>Kategori (opsional)</label><input id="f_kat" list="kl" val
 <div class="full row"><button class="btn alt sm" onclick="gps()">📍 Ambil GPS</button><small id="gpt">${r.lat!=null?r.lat.toFixed?.(5)+', '+r.lng.toFixed?.(5):'GPS belum diambil (opsional)'}</small></div></div>
 <div class="row"><button class="btn" onclick="saveAct()">Simpan</button><button class="btn alt" onclick="closeM()">Batal</button></div>`);fillEmp();pgr();if(!id&&T.lat==null)gps()}
 function fillEmp(){const e=D.emp.find(x=>x.id==$('#f_emp').value)||{};$('#eid').textContent=e.nip?`NIP ${nipFmt(e.nip)} · ${e.jab||''} · ${e.unit||''}`:''}
-const pgr=()=>$('#pg').innerHTML=T.ph.map((p,i)=>`<div><img src="${p.data}"><button onclick="T.ph.splice(${i},1);pgr()">×</button></div>`).join('');
+const POS=[['atas','Wajah di atas'],['agak','Agak ke bawah'],['tengah','Tengah'],['bawah','Bawah'],['utuh','Foto utuh']];
+const pgr=()=>{$('#pg').innerHTML=T.ph.map((p,i)=>`<div style="width:170px"><img src="${p.data}" style="width:170px;height:108px"><button onclick="T.ph.splice(${i},1);pgr()">×</button><select aria-label="Posisi foto" onchange="setPos(${i},this.value)" style="width:100%;margin-top:4px;font-size:.8rem">${POS.map(([v,l])=>`<option value="${v}" ${(p.pos||'atas')==v?'selected':''}>${l}</option>`).join('')}</select></div>`).join('');
+const els=$('#pg').querySelectorAll('img');T.ph.forEach(async(p,i)=>{const u=await fitPhoto(p,63/40);if(els[i])els[i].src=u})};
+function setPos(i,v){T.ph[i]={...T.ph[i],pos:v,ubah:1};pgr()}
 function addPh(el){const files=[...el.files],t=T;el.value='';if(!files.length)return;toast('Memproses foto...');
 return t.job=(t.job||Promise.resolve()).then(async()=>{for(const f of files){if(f.size>25e6){toast('Foto terlalu besar (maks 25MB)');continue}const img=await comp(f,1200,false);if(!img){toast('Foto tidak dapat dibaca, gunakan JPG/PNG');continue}const n=new Date(),stamped=await stampImg(img,{d:iso(n),j:hm(),lat:t.lat,lng:t.lng});t.ph.push(useStm({raw:img,stamped}));if(T===t)pgr()}}).catch(()=>toast('Foto gagal diproses, coba lagi'))}
 function gps(){if(!navigator.geolocation)return toast('GPS tidak didukung');$('#gpt').textContent='Mengambil lokasi...';navigator.geolocation.getCurrentPosition(p=>{T.lat=p.coords.latitude;T.lng=p.coords.longitude;$('#gpt').textContent=T.lat.toFixed(5)+', '+T.lng.toFixed(5)},()=>$('#gpt').textContent='Izin lokasi ditolak',{enableHighAccuracy:true,timeout:10000})}
@@ -506,7 +509,7 @@ async function saveAct(){const t=T;if(t.saving)return;t.saving=true;try{await t.
 const g=i=>($('#'+i)?.value||'').trim(),k=t.k;if(!g('f_emp'))return toast('Pilih pegawai dulu');if(!g('f_date')||!g('f_ura'))return toast('Tanggal & uraian wajib diisi');if(k=='d'&&(!g('f_jm')||!g('f_js')))return toast('Jam mulai & selesai wajib');
 const id=t.id||uid(k+'a'),r={id,empId:g('f_emp'),date:g('f_date'),jm:g('f_jm'),js:g('f_js'),ura:g('f_ura'),out:'',kat:g('f_kat'),cat:g('f_cat'),lat:t.lat,lng:t.lng,ts:t.ts||Date.now()};
 await new Promise((ok,no)=>{const x=trx([k+'Act',k+'Pho'],'readwrite'),P=x.objectStore(k+'Pho');x.oncomplete=ok;x.onerror=x.onabort=()=>no(x.error);x.objectStore(k+'Act').put(r);
-t.orig.forEach(p=>{if(!t.ph.find(q=>q.id==p.id))P.delete(p.id)});t.ph.forEach((p,i)=>{if(!p.id)P.put({id:uid(k+'p')+i,actId:id,raw:p.raw,stamped:p.stamped,ts:Date.now()+i})})});
+t.orig.forEach(p=>{if(!t.ph.find(q=>q.id==p.id))P.delete(p.id)});t.ph.forEach((p,i)=>{if(!p.id)P.put({id:uid(k+'p')+i,actId:id,raw:p.raw,stamped:p.stamped,pos:p.pos,ts:Date.now()+i});else if(p.ubah){const q={...p};delete q.ubah;if(q.raw&&q.stamped)delete q.data;P.put(q)}})});
 closeM();await load();setA('emp',r.empId);if(k=='d')S.hd=r.date;if(k=='m'){S.my=+r.date.slice(0,4);S.mm=+r.date.slice(5,7)-1}render();
 const n=D[k+'Act'].filter(x=>x.empId==r.empId&&x.date==r.date).length;toast(`Tersimpan ✔ (${n} kegiatan pada tanggal ini)`)}
 catch(e){console.error(e);alert('Data BELUM tersimpan. Kemungkinan memori HP penuh. Kosongkan sebagian memori, lalu tekan Simpan lagi.')}finally{t.saving=false}}
@@ -516,20 +519,24 @@ function detail(k,id){const r=D[k+'Act'].find(x=>x.id==id),ph=phOf(k,id);mdl(`<h
 /* ===== Bukti dukung penuh: potong otomatis sesuai kotak, cap tanggal tetap utuh ===== */
 const FILL=new Map();
 const loadI=src=>new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src});
-async function fitPhoto(p,R){const key=p.id+'|'+R.toFixed(3),old=FILL.get(key);if(old&&old.src===p.data)return old.out;
+async function fitPhoto(p,R){const pos=p.pos||'atas',key=p.id+'|'+pos+'|'+R.toFixed(3),old=p.id&&FILL.get(key);if(old&&old.src===p.data)return old.out;
 const stamp=!!(p.raw&&p.stamped&&p.data===p.stamped),base=await loadI(p.raw||p.data);if(!base)return p.data;
 const W=base.width,H=base.height,t=document.createElement('canvas');t.width=W;t.height=H;const tc=t.getContext('2d',{willReadFrequently:true});tc.drawImage(base,0,0);
 const px=tc.getImageData(0,0,W,H).data,dark=(x,y)=>{const i=(y*W+x)*4;return px[i]<24&&px[i+1]<24&&px[i+2]<24};
 const rowD=y=>{for(let x=0;x<W;x+=7)if(!dark(x,y))return false;return true},colD=x=>{for(let y=0;y<H;y+=7)if(!dark(x,y))return false;return true};
 /* buang bidang hitam di tepi foto */
 let x0=0,y0=0,x1=W,y1=H;while(y0<H*.35&&rowD(y0))y0++;while(y1>H*.65&&rowD(y1-1))y1--;while(x0<W*.35&&colD(x0))x0++;while(x1>W*.65&&colD(x1-1))x1--;
-let w=x1-x0,h=y1-y0;if(w/h>R){const nw=h*R;x0+=(w-nw)/2;w=nw}else{const nh=w/R;y0+=(h-nh)*.3;h=nh}
+let w=x1-x0,h=y1-y0;const sx=x0,sy=y0,sw=w,sh=h;if(w/h>R){const nw=h*R;x0+=(w-nw)/2;w=nw}else{const nh=w/R;y0+=(h-nh)*({atas:.04,agak:.22,tengah:.5,bawah:1}[pos]??.04);h=nh}
 const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));const x=c.getContext('2d');x.drawImage(base,x0,y0,w,h,0,0,c.width,c.height);
+if(pos==='utuh'){/* seluruh foto tampil, sisi kosong diisi latar buram */
+const mini=document.createElement('canvas');mini.width=32;mini.height=Math.max(1,Math.round(32/R));mini.getContext('2d').drawImage(c,0,0,mini.width,mini.height);
+c.width=Math.round(Math.max(sw,sh*R));c.height=Math.round(c.width/R);x.drawImage(mini,0,0,c.width,c.height);x.fillStyle='rgba(0,0,0,.18)';x.fillRect(0,0,c.width,c.height);
+const k=Math.min(c.width/sw,c.height/sh);x.drawImage(base,sx,sy,sw,sh,(c.width-sw*k)/2,(c.height-sh*k)/2,sw*k,sh*k)}
 if(stamp){const s=await loadI(p.stamped);if(s){const fs=Math.max(14,s.width*.04),m=document.createElement('canvas');m.width=s.width;m.height=s.height;const mc=m.getContext('2d',{willReadFrequently:true});mc.drawImage(s,0,0);
 /* deteksi tinggi cap: 1 baris (tanggal) atau 2 baris (tanggal + GPS) */
 const yy=Math.round(s.height-fs*2.6),a=mc.getImageData(2,yy,1,1).data,b=tc.getImageData(2,yy,1,1).data,gps=Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2])>30,bh=fs*((gps?2:1)*1.3+.5),dh=bh*c.width/s.width;
 x.drawImage(s,0,s.height-bh,s.width,bh,0,c.height-dh,c.width,dh)}}
-const out=c.toDataURL('image/jpeg',.85);FILL.set(key,{src:p.data,out});return out}
+const out=c.toDataURL('image/jpeg',.85);if(p.id)FILL.set(key,{src:p.data,out});return out}
 async function fillImgs(root){await Promise.all([...root.querySelectorAll('img[data-bd]')].map(async el=>{const p=[...D.dPho,...D.mPho].find(q=>q.id==el.dataset.bd),R=+el.dataset.r;if(!p||el.dataset.ok)return;el.dataset.ok=1;el.src=await fitPhoto(p,R)}))}
 new MutationObserver(()=>fillImgs(document.body)).observe(document.body,{childList:true,subtree:true});
 
