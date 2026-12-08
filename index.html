@@ -132,7 +132,7 @@ aside a svg{width:30px;height:30px;flex:none}.pill svg{width:38px;height:38px;fl
 .f4 .idbox{display:flex;align-items:center;gap:3mm;border:1px solid #555;padding:1mm 1mm 1mm 2mm}.f4 .idbox .idt{flex:1;table-layout:fixed;width:auto}.f4 .idfoto{flex:none;width:26.25mm;height:35mm;display:flex;align-items:center;justify-content:center;text-align:center;color:#888;font-size:8pt}.f4 .idfoto img{width:100%;height:100%;object-fit:cover}.f4 .idfoto span{display:flex;align-items:center;justify-content:center;width:100%;height:100%;border:1px dashed #999}
 .f4 table.tb2{width:100%;border-collapse:collapse;font-size:9pt;margin-top:3mm;table-layout:fixed}.f4 .tb2 th{background:#dee9ff;border:1px solid #666;padding:1.5mm;text-align:center;color:#000}
 .f4 .tb2 td{border:1px solid #666;padding:1.5mm;vertical-align:top;white-space:pre-wrap;word-wrap:break-word;color:#000}.f4 .tb2 td.c{text-align:center}
-.f4 .tb2 td img{display:block;max-width:100%;max-height:var(--ph,40mm);margin:0 auto 1.5mm;object-fit:contain}
+.f4 .tb2 td img{display:block;width:100%;height:var(--ph,40mm);margin:0 0 .5mm;object-fit:cover}.f4 .tb2 td img:last-child{margin-bottom:0}.f4 .tb2 td.bd{padding:0}
 .f4 .ttd{display:flex;justify-content:space-between;margin-top:5mm;page-break-inside:avoid}.f4 .ttd>div{width:64mm;position:relative;line-height:1.35}
 .f4 .ttd .sg{height:25mm;position:relative}.f4 .ttd .sg img.t{max-width:35mm;max-height:20mm;position:absolute;top:2mm}.f4 .ttd .sg img.s{position:absolute;top:0;opacity:.9}.f4 .ttd b{display:block}
 .f4 .kopimg{display:block;width:100%;height:auto;margin:0 0 5mm}
@@ -513,10 +513,30 @@ catch(e){console.error(e);alert('Data BELUM tersimpan. Kemungkinan memori HP pen
 async function delAct(k,id){if(!confirm('Hapus kegiatan ini beserta fotonya?'))return;await del(k+'Act',id);for(const p of phOf(k,id))await del(k+'Pho',p.id);await load();render();toast('Dihapus')}
 function detail(k,id){const r=D[k+'Act'].find(x=>x.id==id),ph=phOf(k,id);mdl(`<h2>Detail Kegiatan</h2><p><b>${esc(empName(r.empId))}</b><br>${fd(r.date)} · ${r.jm||'-'} – ${r.js||'-'}</p><p style="margin:8px 0">${esc(r.ura)}</p><p><b>Keterangan:</b> ${KET}</p>${r.kat?`<p><b>Kategori:</b> ${esc(r.kat)}</p>`:''}${r.cat?`<p><b>Catatan:</b> ${esc(r.cat)}</p>`:''}<p>${r.lat!=null?`📍 <a href="https://maps.google.com/?q=${r.lat},${r.lng}" target="_blank">${r.lat.toFixed(5)}, ${r.lng.toFixed(5)}</a>`:'📍 -'}</p><div class="pg">${ph.map((p,i)=>`<div><img src="${p.data}" onclick="window.open().document.write('<img src=&quot;'+this.src+'&quot; style=&quot;max-width:100%&quot;>')"><a class="btn sm" style="position:absolute;bottom:2px;left:2px;text-decoration:none" download="foto_${k}_${i+1}.jpg" href="${p.data}">⬇</a></div>`).join('')}</div><div class="row"><button class="btn alt" onclick="closeM()">Tutup</button></div>`)}
 
+/* ===== Bukti dukung penuh: potong otomatis sesuai kotak, cap tanggal tetap utuh ===== */
+const FILL=new Map();
+const loadI=src=>new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src=src});
+async function fitPhoto(p,R){const key=p.id+'|'+R.toFixed(3),old=FILL.get(key);if(old&&old.src===p.data)return old.out;
+const stamp=!!(p.raw&&p.stamped&&p.data===p.stamped),base=await loadI(p.raw||p.data);if(!base)return p.data;
+const W=base.width,H=base.height,t=document.createElement('canvas');t.width=W;t.height=H;const tc=t.getContext('2d',{willReadFrequently:true});tc.drawImage(base,0,0);
+const px=tc.getImageData(0,0,W,H).data,dark=(x,y)=>{const i=(y*W+x)*4;return px[i]<24&&px[i+1]<24&&px[i+2]<24};
+const rowD=y=>{for(let x=0;x<W;x+=7)if(!dark(x,y))return false;return true},colD=x=>{for(let y=0;y<H;y+=7)if(!dark(x,y))return false;return true};
+/* buang bidang hitam di tepi foto */
+let x0=0,y0=0,x1=W,y1=H;while(y0<H*.35&&rowD(y0))y0++;while(y1>H*.65&&rowD(y1-1))y1--;while(x0<W*.35&&colD(x0))x0++;while(x1>W*.65&&colD(x1-1))x1--;
+let w=x1-x0,h=y1-y0;if(w/h>R){const nw=h*R;x0+=(w-nw)/2;w=nw}else{const nh=w/R;y0+=(h-nh)*.3;h=nh}
+const c=document.createElement('canvas');c.width=Math.max(1,Math.round(w));c.height=Math.max(1,Math.round(h));const x=c.getContext('2d');x.drawImage(base,x0,y0,w,h,0,0,c.width,c.height);
+if(stamp){const s=await loadI(p.stamped);if(s){const fs=Math.max(14,s.width*.04),m=document.createElement('canvas');m.width=s.width;m.height=s.height;const mc=m.getContext('2d',{willReadFrequently:true});mc.drawImage(s,0,0);
+/* deteksi tinggi cap: 1 baris (tanggal) atau 2 baris (tanggal + GPS) */
+const yy=Math.round(s.height-fs*2.6),a=mc.getImageData(2,yy,1,1).data,b=tc.getImageData(2,yy,1,1).data,gps=Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])+Math.abs(a[2]-b[2])>30,bh=fs*((gps?2:1)*1.3+.5),dh=bh*c.width/s.width;
+x.drawImage(s,0,s.height-bh,s.width,bh,0,c.height-dh,c.width,dh)}}
+const out=c.toDataURL('image/jpeg',.85);FILL.set(key,{src:p.data,out});return out}
+async function fillImgs(root){await Promise.all([...root.querySelectorAll('img[data-bd]')].map(async el=>{const p=[...D.dPho,...D.mPho].find(q=>q.id==el.dataset.bd),R=+el.dataset.r;if(!p||el.dataset.ok)return;el.dataset.ok=1;el.src=await fitPhoto(p,R)}))}
+new MutationObserver(()=>fillImgs(document.body)).observe(document.body,{childList:true,subtree:true});
+
 function sheet(k,list,emp,title,sub,ph,dt){const sc=act('school'),e=emp||{},ld=ldOf(e),cm=k=='m',lg=sc.logo||LOGO||LOGO_SVG,sz=28,emT=sc.email?(/^e-?mail/i.test(sc.email)?sc.email:'Email : '+sc.email):'';
 const tgl=titi(k=='d'?(dt||list[0]?.date||TD()):TD());
-const rows=list.map((r,i)=>{const p=ph?phOf(k,r.id):[];return `<tr><td class="c">${i+1}</td><td>${cm?r.date.split('-').reverse().join('/')+'\n':''}${r.jm||'-'}${r.js?' - '+r.js:''}</td><td>${esc(r.ura)}</td>${ph?`<td>${p.map(x=>`<img src="${x.data}">`).join('')||'-'}</td>`:''}<td class="c">${KET}</td></tr>`}).join('')||`<tr><td colspan="${ph?5:4}" class="c">Belum ada kegiatan.</td></tr>`;
 const nf=list.reduce((a,r)=>a+Math.max(1,ph?phOf(k,r.id).length:1),0),phH=k=='d'&&nf>2?Math.max(22,Math.min(40,Math.floor(116/nf))):40;
+const rows=list.map((r,i)=>{const p=ph?phOf(k,r.id):[];return `<tr><td class="c">${i+1}</td><td>${cm?r.date.split('-').reverse().join('/')+'\n':''}${r.jm||'-'}${r.js?' - '+r.js:''}</td><td>${esc(r.ura)}</td>${ph?`<td class="bd">${p.map(x=>`<img src="${x.data}" data-bd="${x.id}" data-r="${(63/phH).toFixed(4)}">`).join('')||'-'}</td>`:''}<td class="c">${KET}</td></tr>`}).join('')||`<tr><td colspan="${ph?5:4}" class="c">Belum ada kegiatan.</td></tr>`;
 const cg=ph?'<col style="width:7%"><col style="width:13%"><col style="width:26%"><col style="width:34%"><col style="width:20%">':'<col style="width:8%"><col style="width:14%"><col style="width:52%"><col style="width:26%">';
 return `<div class="f4w"><div class="f4"><img class="kopimg" src="${kopImg(sc)}" alt="">
 <h3>${title}</h3>${sub?`<div class="sub">${sub}</div>`:''}
@@ -718,7 +738,7 @@ if(!L.length)return toast('Tidak ada kegiatan pada periode ini');
 if(!confirm(`Cetak ${L.length} pegawai yang memiliki kegiatan pada periode ini? Setiap pegawai dicetak mulai halaman baru. Untuk satu file PDF, pilih "Simpan sebagai PDF" pada jendela cetak.`))return;
 const title=md=='d'?'JURNAL HARIAN KINERJA':'HASIL KEGIATAN BULANAN PEGAWAI',sub=md=='d'?'':'Bulan '+BLN[S.mm]+' '+S.my;
 let b=$('#prn');if(!b){b=document.createElement('div');b.id='prn';document.body.appendChild(b)}
-b.innerHTML=L.map(x=>sheet(md,x.l,x.e,title,sub,true,md=='d'?dt:'')).join('');document.documentElement.classList.add('prn');
+b.innerHTML=L.map(x=>sheet(md,x.l,x.e,title,sub,true,md=='d'?dt:'')).join('');document.documentElement.classList.add('prn');await fillImgs(b);b.querySelectorAll('img[data-bd]').forEach(i=>delete i.dataset.ok);await fillImgs(b);
 await Promise.all([...b.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})));if(!window.print)return toast('Browser ini tidak mendukung cetak. Gunakan tombol PDF.');window.print()}
 
 /* ===== Import Excel (.xlsx) ===== */
@@ -857,7 +877,7 @@ VIEWS.import=impView;
 
 /* ===== PDF F4 portrait (215 x 330 mm) ===== */
 const pdfDaily=(date,photo=1,emp)=>mkPdf({k:'d',list:dList(date,emp||AE()),title:'JURNAL HARIAN KINERJA',sub:'',photo,date,mode:'detail',emp:emp||AE(),fn:`Jurnal_Harian_${'{N}'}_${date}`});
-async function printSheet(){const w=document.querySelector('#view .f4w');if(!w)return toast('Tidak ada lembar untuk dicetak');let b=$('#prn');if(!b){b=document.createElement('div');b.id='prn';document.body.appendChild(b)}b.innerHTML=w.outerHTML;document.documentElement.classList.add('prn');await Promise.all([...b.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})));if(!window.print)return toast('Browser ini tidak mendukung cetak. Gunakan tombol PDF.');window.print()}
+async function printSheet(){const w=document.querySelector('#view .f4w');if(!w)return toast('Tidak ada lembar untuk dicetak');let b=$('#prn');if(!b){b=document.createElement('div');b.id='prn';document.body.appendChild(b)}b.innerHTML=w.outerHTML;document.documentElement.classList.add('prn');await fillImgs(b);b.querySelectorAll('img[data-bd]').forEach(i=>delete i.dataset.ok);await fillImgs(b);await Promise.all([...b.querySelectorAll('img')].map(i=>i.decode().catch(()=>{})));if(!window.print)return toast('Browser ini tidak mendukung cetak. Gunakan tombol PDF.');window.print()}
 function pdfMonth(y,m,emp,op){emp=emp||AE();op=op||prompt('Pilih jenis PDF Bulanan:\n1 = Detail dengan foto\n2 = Detail tanpa foto\n3 = Rekap bulanan','1');if(!op)return;
 mkPdf({k:'m',list:mList(y,m,emp,'',''),title:'JURNAL BULANAN KINERJA PEGAWAI',sub:`Bulan ${BLN[m]} ${y}`,photo:op=='1',mode:op=='3'?'rekap':'detail',emp:emp||AE(),fn:`Jurnal_Bulanan_${'{N}'}_${BLN[m]}_${y}`})}
 function cetakGo(ph){if(!D.emp.length)return toast('Isi Data Pegawai dulu');const emp=S.ce??AE();
@@ -912,14 +932,15 @@ const th=()=>{d.setFillColor(222,233,255);d.rect(M,y,U,7,'F');d.setDrawColor(150
 const need=h=>{if(y+h>H-M-8){d.addPage();y=M;return 1}};
 if(o.mode=='rekap'){const by={};o.list.forEach(r=>by[r.date]=(by[r.date]||0)+1);tx('Rekap per tanggal',M,y,1,10);y+=6;Object.keys(by).sort().forEach(k=>{need(6);tx(fd(k),M+2,y,0,10);tx(by[k]+' kegiatan, '+o.list.filter(r=>r.date==k).reduce((a,r)=>a+phOf('m',r.id).length,0)+' foto',M+90,y,0,10);y+=5.5})}
 else{need(30);th();const nf=o.list.reduce((a,r)=>a+Math.max(1,hp?phOf(o.k,r.id).length:1),0),PH=o.k=='d'&&nf>2?Math.max(22,Math.min(40,Math.floor((H-M-8-59-y)/nf)-4)):40;if(!o.list.length){tx('Belum ada kegiatan.',M+2,y+6,0,10);y+=10}
+const PW=hp?CW[3]-.6:0;if(hp)for(const r of o.list)for(const p of phOf(o.k,r.id)){const n2=await norm(await fitPhoto(p,PW/PH));if(n2)IMG.set('bd:'+p.id,n2)}
 o.list.forEach((r,i)=>{const ki=hp?4:3;d.setFontSize(9);
 const ur=d.splitTextToSize(r.ura||'',CW[2]-3),ke=d.splitTextToSize(KET,CW[ki]-3);
-const jam=(r.jm||'-')+(r.js?' - '+r.js:''),wk=cm?[r.date.split('-').reverse().join('/'),jam]:[jam],ph=hp?phOf(o.k,r.id):[],PW=CW[3]-4,n=Math.max(1,ph.length);
-for(let q=0;q<n;q++){const ht=q?0:Math.max(ur.length,ke.length,wk.length)*4+3,h=Math.max(ht,ph[q]?PH+4:0,8);
+const jam=(r.jm||'-')+(r.js?' - '+r.js:''),wk=cm?[r.date.split('-').reverse().join('/'),jam]:[jam],ph=hp?phOf(o.k,r.id):[],n=Math.max(1,ph.length);
+for(let q=0;q<n;q++){const ht=q?0:Math.max(ur.length,ke.length,wk.length)*4+3,h=Math.max(ht,ph[q]?PH+.6:0,8);
 if(need(h))th();
 d.setDrawColor(150);d.rect(M,y,U,h);X.slice(1).forEach(x=>d.line(x,y,x,y+h));
 if(!q){d.setFont('helvetica','normal');d.setFontSize(9);d.text(String(i+1),X[0]+1.5,y+4.5);d.text(wk,X[1]+1.5,y+4.5);d.text(ur,X[2]+1.5,y+4.5);d.text(ke,X[ki]+1.5,y+4.5)}
-if(ph[q]){const[w,hh]=fitI(ph[q].data,PW,PH);im(ph[q].data,X[3]+(CW[3]-w)/2,y+(h-hh)/2,w,hh)}
+if(ph[q]){im('bd:'+ph[q].id,X[3]+.3,y+(h-PH)/2,PW,PH)}
 y+=h}})}
 // tanda tangan: kiri Kepala Sekolah, kanan pegawai
 y+=12;if(y+47>H-M-8){d.addPage();y=M}
